@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
 . bpm
 bpm::include assign
 
@@ -15,12 +17,16 @@ bpm::include assign
 # * `false` - Errors are not honored.
 #
 # By "honored", it means that the program should terminate when `set -eE` is
-# enabled.
+# enabled. Bash 3.2 always reports `true`.
 #
 # Examples
 #
+#   strict::checkErrorsHonored honored
+#   echo "$honored"  # true, unless this code is inside a conditional
+#
 #   # Using ||, &&, or any other conditional changes the context.
-#   strict::checkErrors || echo "Errors in conditionals are not honored."
+#   strict::checkErrorsHonored honored || :
+#   echo "$honored"  # false
 #
 # Returns nothing.
 strict::checkErrorsHonored() {
@@ -41,6 +47,8 @@ strict::checkErrorsHonored() {
 
         checkIfIgnored
 
+        # Calling checkIfIgnored in a conditional would change the answer.
+        # shellcheck disable=SC2181
         if [[ $? -eq 0 ]]; then
             echo false
         else
@@ -191,7 +199,11 @@ strict::mode() {
 #
 # Execution of a command happens in a subshell.  If you are running a function
 # with `strict::run`, please keep in mind that it can not export values
-# to the parent context for use by the caller.
+# to the parent context for use by the caller. The command runs as a
+# background job, so in scripts its standard input is `/dev/null`.
+#
+# When the caller is already in a context where Bash ignores errors (see
+# `strict::checkErrorsHonored`), errors are also ignored inside the command.
 #
 # Example:
 #

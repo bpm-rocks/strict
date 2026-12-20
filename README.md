@@ -403,7 +403,9 @@ Runs a command and captures its return code, even when strict mode is enabled.  
 
 This is intended to be used along with `strict::mode`.  It helps counter the newer Bash behavior where the error exit flag is suppressed in specific contexts.
 
-Execution of a command happens in a subshell.  If you are running a function with `strict::run`, please keep in mind that it can not export values to the parent context for use by the caller.
+Execution of a command happens in a subshell.  If you are running a function with `strict::run`, please keep in mind that it can not export values to the parent context for use by the caller. The command runs as a background job, so in scripts its standard input is `/dev/null`.
+
+When the caller is already in a context where Bash ignores errors (see `strict::checkErrorsHonored`), errors are also ignored inside the command.
 
 Example:
 
@@ -419,6 +421,32 @@ Example:
     else
         echo "some-string was not found"
     fi
+
+Returns nothing.
+
+
+`strict::checkErrorsHonored()`
+------------------------------
+
+Check if errors are ignored. Be careful, calling this function inside of a conditional will completely change the answer.
+
+* $1 - Result should be placed in this variable.
+
+The value that's stored in the variable named by `$1` will be one of these values:
+
+* `true` - Errors are honored.
+* `false` - Errors are not honored.
+
+By "honored", it means that the program should terminate when `set -eE` is enabled. Bash 3.2 always reports `true`.
+
+Examples
+
+    strict::checkErrorsHonored honored
+    echo "$honored"  # true, unless this code is inside a conditional
+
+    # Using ||, &&, or any other conditional changes the context.
+    strict::checkErrorsHonored honored || :
+    echo "$honored"  # false
 
 Returns nothing.
 

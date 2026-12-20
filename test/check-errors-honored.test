@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+unittest::setup() {
+    # shellcheck source=libstrict
+    . ../libstrict
+}
+
+# The case where errors are honored is in run.test.
+
+# Bash 3.2 honors "set -e" again inside the subshell that does the check, so
+# there it always reports true. These cases only run on Bash 4 and newer.
+
+unittest::case::not-honored-inside-if() {
+    local result
+
+    [[ "${BASH_VERSINFO[0]}" -ge 4 ]] || return 0
+
+    if strict::checkErrorsHonored result; then
+        :
+    fi
+
+    [[ "$result" == false ]]
+}
+
+unittest::case::not-honored-with-or() {
+    local result
+
+    [[ "${BASH_VERSINFO[0]}" -ge 4 ]] || return 0
+
+    strict::checkErrorsHonored result || return 1
+    [[ "$result" == false ]]
+}
+
+unittest::case::bad-variable-name() {
+    strict::checkErrorsHonored "not valid" 2> /dev/null && return 1
+
+    return 0
+}
