@@ -39,4 +39,4 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck libstrict test/*.test
+          shellcheck libstrict test/*.test test/failure-script

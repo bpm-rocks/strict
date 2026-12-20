@@ -88,54 +88,62 @@ strict::disable() {
 #   # This calls the ERR trap, passing 2 as the status code.
 #
 # Returns nothing.
-strict::failure() (
-    set +x
-    local argsList argsLeft i nextArg
+strict::failure() {
+    # These must be read by the first command. Every later command changes
+    # them, and Bash 5.1 and newer also change BASH_COMMAND when entering a
+    # subshell.
+    local failedCommand=$BASH_COMMAND pipeStatus=("${PIPESTATUS[@]}")
 
-    echo "Error detected - status code $1" >&2
-    echo "Command:  $BASH_COMMAND" >&2
-    echo "Location:  ${BASH_SOURCE[1]:-unknown}, line ${BASH_LINENO[0]:-unknown}" >&2
+    # The subshell keeps "set +x" and the variables from leaking.
+    (
+        set +x
+        local argsList argsLeft i nextArg
 
-    if [[ ${#PIPESTATUS[@]} -gt 1 ]]; then
-        echo "Pipe status: " "${PIPESTATUS[@]}" >&2
-    fi
+        echo "Error detected - status code $1" >&2
+        echo "Command:  $failedCommand" >&2
+        echo "Location:  ${BASH_SOURCE[1]:-unknown}, line ${BASH_LINENO[0]:-unknown}" >&2
 
-    i=$#
-    nextArg=$#
+        if [[ ${#pipeStatus[@]} -gt 1 ]]; then
+            echo "Pipe status: " "${pipeStatus[@]}" >&2
+        fi
 
-    if [[ $i -lt ${#BASH_LINENO[@]} ]]; then
-        echo "Stack Trace:" >&2
-    else
-        echo "Stack trace is unavailable" >&2
-    fi
+        i=$#
+        nextArg=$#
 
-    while [[ $i -lt ${#BASH_LINENO[@]} ]]; do
-        argsList=()
+        if [[ $i -lt ${#BASH_LINENO[@]} ]]; then
+            echo "Stack Trace:" >&2
+        else
+            echo "Stack trace is unavailable" >&2
+        fi
 
-        if [[ ${#BASH_ARGC[@]} -gt $i && ${#BASH_ARGV[@]} -ge $(( nextArg + BASH_ARGC[i] )) ]]; then
-            for (( argsLeft = BASH_ARGC[i]; argsLeft; --argsLeft )); do
-                # Note: this reverses the order on purpose
-                argsList[$argsLeft]=${BASH_ARGV[nextArg]}
-                (( nextArg ++ ))
-            done
+        while [[ $i -lt ${#BASH_LINENO[@]} ]]; do
+            argsList=()
 
-            if [[ ${#argsList[@]} -gt 0 ]]; then
-                printf -v argsList " %q" "${argsList[@]}"
+            if [[ ${#BASH_ARGC[@]} -gt $i && ${#BASH_ARGV[@]} -ge $(( nextArg + BASH_ARGC[i] )) ]]; then
+                for (( argsLeft = BASH_ARGC[i]; argsLeft; --argsLeft )); do
+                    # Note: this reverses the order on purpose
+                    argsList[argsLeft]=${BASH_ARGV[nextArg]}
+                    (( nextArg ++ ))
+                done
+
+                if [[ ${#argsList[@]} -gt 0 ]]; then
+                    printf -v argsList " %q" "${argsList[@]}"
+                else
+                    argsList=""
+                fi
+
+                if [[ ${#argsList} -gt 255 ]]; then
+                    argsList=${argsList:0:250}...
+                fi
             else
                 argsList=""
             fi
 
-            if [[ ${#argsList} -gt 255 ]]; then
-                argsList=${argsList:0:250}...
-            fi
-        else
-            argsList=""
-        fi
-
-        echo "    [$i] ${FUNCNAME[i]:+${FUNCNAME[i]}(): }${BASH_SOURCE[i]}, line ${BASH_LINENO[i - 1]} -> ${FUNCNAME[i]:-${BASH_SOURCE[i]##*/}}$argsList" >&2
-        (( i ++ ))
-    done
-)
+            echo "    [$i] ${FUNCNAME[i]:+${FUNCNAME[i]}(): }${BASH_SOURCE[i]}, line ${BASH_LINENO[i - 1]} -> ${FUNCNAME[i]:-${BASH_SOURCE[i]##*/}}$argsList" >&2
+            (( i ++ ))
+        done
+    )
+}
 
 
 # Enables "strict mode" for Bash, based off [unofficial bash strict mode].
