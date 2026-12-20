@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+unittest::setup() {
+    # shellcheck source=libstrict
+    . ../libstrict
+}
+
+# Each case runs in a subshell so the settings do not change the test runner.
+
+unittest::case::mode-enables-settings() (
+    strict::mode
+    [[ "$-" == *e* ]] || exit 1
+    [[ "$-" == *E* ]] || exit 1
+    [[ "$-" == *u* ]] || exit 1
+    [[ -o pipefail ]] || exit 1
+    shopt -q extdebug || exit 1
+    [[ "$IFS" == $'\t\n' ]] || exit 1
+    [[ "$(trap -p ERR)" == "trap -- 'strict::failure \$?' ERR" ]]
+)
+
+unittest::case::disable-turns-off-settings() (
+    strict::mode
+    strict::disable
+    [[ "$-" != *e* ]] || exit 1
+    [[ "$-" != *E* ]] || exit 1
+    [[ "$-" != *u* ]] || exit 1
+    [[ ! -o pipefail ]] || exit 1
+    shopt -q extdebug && exit 1
+    [[ "$IFS" == $' \t\n' ]] || exit 1
+    [[ -z "$(trap -p ERR)" ]]
+)
+
+unittest::case::disable-without-mode() (
+    strict::disable
+    [[ "$-" != *e* ]] || exit 1
+    [[ "$IFS" == $' \t\n' ]] || exit 1
+    [[ -z "$(trap -p ERR)" ]]
+)

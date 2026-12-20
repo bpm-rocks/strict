@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+unittest::setup() {
+    # shellcheck source=libstrict
+    . ../libstrict
+}
+
+# Runs ./failure-script and stores its combined output in $output and its
+# exit status in $status. Neither are local so the test case can see them.
+runFailureScript() {
+    status=0
+    output=$(bash ./failure-script "$1" 2>&1) || status=$?
+}
+
+unittest::case::stops-the-script() {
+    local output status
+
+    runFailureScript function
+    [[ "$status" -eq 1 ]] || return 1
+    [[ "$output" != *"Should not get here"* ]]
+}
+
+unittest::case::reports-status-code() {
+    local output status
+
+    runFailureScript function
+    [[ "$output" == *"Error detected - status code 1"* ]]
+}
+
+unittest::case::reports-failed-command() {
+    local output status
+
+    runFailureScript function
+    [[ "$output" == *$'\nCommand:  false\n'* ]]
+}
+
+# Bash 3.2 reports the line of the function definition (12) for the
+# innermost frame instead of the line of the failed command (13).
+lineOfFalse=13
+
+if [[ "${BASH_VERSINFO[0]}" -lt 4 ]]; then
+    lineOfFalse=12
+fi
+
+unittest::case::reports-location() {
+    local output status
+
+    runFailureScript function
+    [[ "$output" == *"Location:  ./failure-script, line $lineOfFalse"* ]]
+}
+
+unittest::case::shows-stack-trace-with-arguments() {
+    local output status
+
+    runFailureScript function
+    [[ "$output" == *$'\nStack Trace:\n'* ]] || return 1
+    [[ "$output" == *"[1] two(): ./failure-script, line $lineOfFalse -> two 2 22\\ x Two"* ]] || return 1
+    [[ "$output" == *"[2] one(): ./failure-script, line 17 -> one Three\\ words second"* ]] || return 1
+    [[ "$output" == *"[3] main(): ./failure-script, line 22 -> main"* ]]
+}
+
+unittest::case::reports-pipe-status() {
+    local output status
+
+    runFailureScript pipe
+    [[ "$status" -eq 1 ]] || return 1
+    [[ "$output" == *$'\nPipe status:  0 1 0\n'* ]]
+}
+
+unittest::case::no-pipe-status-without-pipe() {
+    local output status
+
+    runFailureScript function
+    [[ "$output" != *"Pipe status"* ]]
+}

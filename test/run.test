@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
 
 unittest::setup() {
+    # shellcheck source=libstrict
     . ../libstrict
 }
 
@@ -30,4 +34,93 @@ unittest::case::does-not-invoke-ignored-error-context() {
 
         [[ "$result" == true ]] || return 1
     fi
+}
+
+unittest::case::returns-zero-on-success() {
+    local result
+
+    result="not set"
+    strict::run result true
+    [[ "$result" == 0 ]]
+}
+
+checkArguments() {
+    [[ "$#" -eq 3 && "$1" == "one two" && "$2" == "" && "$3" == '*' ]]
+}
+
+unittest::case::passes-arguments() {
+    local result
+
+    strict::run result checkArguments "one two" "" '*'
+    [[ "$result" == 0 ]]
+}
+
+failInTheMiddle() {
+    false
+    echo "Should not get here"
+}
+
+# When errexit is enabled and honored, it is also honored inside the
+# command. Bash ignores errexit inside conditionals (the strict-ignored mode)
+# and strict::run can not change that.
+unittest::case::honors-errexit-inside-command() {
+    local result
+
+    strict::run result failInTheMiddle > /dev/null 2>&1
+
+    if [[ "$-" == *e* && "$UNITTEST_MODE" != strict-ignored ]]; then
+        [[ "$result" == 1 ]]
+    else
+        [[ "$result" == 0 ]]
+    fi
+}
+
+unittest::case::restores-settings() {
+    local after before result
+
+    before="$-|$(trap -p ERR)"
+    strict::run result failWithTwo
+    after="$-|$(trap -p ERR)"
+    [[ "$before" == "$after" ]]
+}
+
+unittest::case::command-stdin-is-empty() {
+    local output
+
+    output=$(echo "from stdin" | { strict::run result cat; echo "$result"; })
+    [[ "$output" == 0 ]]
+}
+
+# $- can hold flags that "set" refuses, such as "c" from "bash -c". They
+# used to stop the settings from being restored, which turned off errexit.
+unittest::case::restores-errexit-in-bash-c() {
+    local output
+
+    # shellcheck disable=SC2016
+    output=$(bash -c '
+        . bpm
+        . ../libstrict
+        strict::mode
+        strict::run result false
+        echo "$result ${-//[!eE]/}"
+    ' 2>&1)
+    [[ "$output" == "1 eE" ]]
+}
+
+unittest::case::honors-errexit-inside-command-in-bash-c() {
+    local output
+
+    # shellcheck disable=SC2016
+    output=$(bash -c '
+        . bpm
+        . ../libstrict
+        strict::mode
+        failInTheMiddle() {
+            false
+            echo "Should not get here"
+        }
+        strict::run result failInTheMiddle
+        echo "$result"
+    ' 2>/dev/null)
+    [[ "$output" == 1 ]]
 }

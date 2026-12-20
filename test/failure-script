@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Helper for failure.test. Enables strict mode and then fails in the way
+# named by $1 so the ERR trap writes its report to stderr.
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
+. bpm
+# shellcheck source=libstrict
+. "${BASH_SOURCE[0]%/*}/../libstrict"
+strict::mode
+
+two() {
+    false
+}
+
+one() {
+    two 2 "22 x" Two
+}
+
+case "$1" in
+    function)
+        one "Three words" second
+        ;;
+
+    pipe)
+        true | false | true
+        ;;
+esac
+
+echo "Should not get here"
