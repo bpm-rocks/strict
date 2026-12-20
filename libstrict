@@ -216,8 +216,22 @@ strict::run() {
     shift
 
     #: Gathering current settings and traps for ERR
-    #: so we can restore them later.
-    restoreErrors="set \"-$-\";$(trap -p ERR)"
+    #: so we can restore them later. Only -e and -E are changed. $- can
+    #: also hold flags that "set" refuses, such as "c" from "bash -c",
+    #: "s" and "i", so it can not be passed to "set" as-is.
+    restoreErrors=$(trap -p ERR)
+
+    case "$-" in
+        *E*)
+            restoreErrors="set -E;$restoreErrors"
+            ;;
+    esac
+
+    case "$-" in
+        *e*)
+            restoreErrors="set -e;$restoreErrors"
+            ;;
+    esac
 
     # Disabling errors only for the area around this subshell.  For once,
     # we don't want it to exit if the subshell fails and we don't
