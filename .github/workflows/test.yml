@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install bpm
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/bpm" https://raw.githubusercontent.com/bpm-rocks/bpm/master/bpm
+          chmod 755 "$RUNNER_TEMP/bin/bpm"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Install the dependencies straight from their GitHub tarballs,
+      # dependencies first, so the build does not rely on the registry.
+      # `is` and `assign` are this library's runtime dependencies; the rest
+      # are what unittest needs. unittest itself uses the published `strict`,
+      # while the tests load ../libstrict from this checkout.
+      - name: Install dependencies
+        run: |
+          for package in is assign strict time unittest; do
+            bpm install "$package" "https://github.com/bpm-rocks/$package/archive/master.tar.gz"
+          done
+
+      - name: Run tests
+        run: bpm run test
+
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck libstrict test/*.test
