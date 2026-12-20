@@ -11,7 +11,7 @@ There is a tip on [another website](http://redsymbol.net/articles/unofficial-bas
 
     set -eEu -o pipefail
     shopt -s extdebug
-    IFS=$'\n\t'
+    IFS=$'\t\n'
     trap 'strict::failure $?' ERR
 
 A brief summary of what each option does:
@@ -21,8 +21,8 @@ A brief summary of what each option does:
 * `set -u`: Exit and trigger the `ERR` trap when accessing an unset variable. This helps catch typos in variable names.
 * `set -o pipefail`: The return value of a pipeline is the value of the last (rightmost) command to exit with a non-zero status. So, `a | b | c` will return `a`'s status if it fails, `b`'s status if `b` fails and `a` passes, or `c`'s status if the other two worked. It is easier to catch problems during the middle of processing a pipeline this way.
 * `shopt -s extdebug`: Enable extended debugging. Bash will track the parameters to all of the functions in the call stack, allowing the stack trace to also display the parameters that were used.
-* `IFS=$'\n\t'`: Set the "internal field separator", which is a list of characters use for word splitting after expansion and to split lines into words with the `read` builtin command. Normally this is `$' \t\n'` and we're removing the space. This helps us catch other issues when we may rely on `$IFS` or accidentally use it incorrectly.
-* `trap 'strict::failure $?' ERR`: The ERR trap is triggered when a script catches an error. `wickStrictModeFail` attempts to produce a stack trace to aid in debugging. We pass `$?` as the first argument so we have access to the return code of the failed command.
+* `IFS=$'\t\n'`: Set the "internal field separator", which is a list of characters used for word splitting after expansion and to split lines into words with the `read` builtin command. Normally this is `$' \t\n'` and we're removing the space. This helps us catch other issues when we may rely on `$IFS` or accidentally use it incorrectly.
+* `trap 'strict::failure $?' ERR`: The ERR trap is triggered when a script catches an error. `strict::failure` attempts to produce a stack trace to aid in debugging. We pass `$?` as the first argument so we have access to the return code of the failed command.
 
 
 Why Use Strict Mode?
@@ -138,7 +138,7 @@ When working with arrays, Bash exhibits some odd behavior and it varies based on
     ARR=()
     echo "All elements in the array:" "${ARR[@]}"
 
-That code will break in strict mode even though `$ARR` is defined. Bash treats empty arrays as though they are unset variables.
+That code will break in strict mode even though `$ARR` is defined. Bash before 4.4 treats empty arrays as though they are unset variables.
 
 You could wrap it in a conditional, which adds more code to the project.
 
@@ -148,7 +148,7 @@ You could wrap it in a conditional, which adds more code to the project.
 
 You could substitute an empty value. This would end up sending an empty string as a second argument to `echo`, which could potentially cause problems with other functions.
 
-    # Option 2 - Substitue an empty value
+    # Option 2 - Substitute an empty value
     echo "All elements in the array:" "${ARR[@]-}"
 
 The best option is to use some interesting Bash syntax. It will use the values of the expanded array if the array is set. Please be very careful with the quotes; adding more quotes will cause this syntax to break.
@@ -167,7 +167,7 @@ There are several ways to append values to an array.
     # Does not work when ARR is empty.
     ARR=("${ARR[@]}" "another value")
 
-    # Bash 4.3 and newer.
+    # Bash 3.1 and newer.
     ARR+=("another value")
 
     # Works in Bash 3 and newer.
@@ -218,7 +218,7 @@ Let's take another example to show why you should not use the first method.
     CMD="$(which echo) \"I'm here!\""
     $CMD
 
-That could fail, especially if someone has updated their `$PATH` to use newer versions of tools and if the command now has a space in it's file path. For instance, my `which echo` could easily report `/home/user/testing programs/bin/echo` and you can see the command that gets executed would look like this.
+That could fail, especially if someone has updated their `$PATH` to use newer versions of tools and if the command now has a space in its file path. For instance, my `which echo` could easily report `/home/user/testing programs/bin/echo` and you can see the command that gets executed would look like this.
 
     /home/user/testing programs/bin/echo "I'm here!"
     ^^^^^^^^^^^^^^^^^^ ^^^^^^^^^^^^^^^^^ ^^^^^^^^^^^
@@ -285,11 +285,11 @@ We previously established that `errorCommand` will terminate and return a non-ze
     Should never get here with 'set -e' enabled.
     Weird, this should not happen.
 
-Without `set -e`, the function `errorCommand` would even though the `false` exited with a non-zero value. Also, `errorCommand` would exit with 0 because `echo` completed successfully. This is expected behavior without `set -e`.
+Without `set -e`, the function `errorCommand` would keep running even though the `false` exited with a non-zero value. Also, `errorCommand` would exit with 0 because `echo` completed successfully. This is expected behavior without `set -e`.
 
 Technically `set -e` is still there, but the context changes when you put the function call inside of any conditional. It will no longer abort the code nor trigger errors. There's no way to enable the abort behavior once inside of this context. This would apply even if you are running a subshell instead of a function.
 
-This can happen in many contexts.  The description from [a bug logged](http://austingroupbugs.net/view.php?id=52) to fix the documentation says it can happen for any context including `||`, `&&`, `while`, `until`, `if`, `elif` or `!`.  Many examples are in [`error-context-test`](example/error-context-test).
+This can happen in many contexts.  The description from [a bug logged](https://austingroupbugs.net/view.php?id=52) to fix the documentation says it can happen for any context including `||`, `&&`, `while`, `until`, `if`, `elif` or `!`.  Many examples are in [`error-context-test`](example/error-context-test).
 
 
 How to Fix
@@ -315,12 +315,12 @@ When you ensure that all functions are written this way, then they will always e
 Installation
 ============
 
-Add to your `bpm.ini` file the following dependency.
+This library is installed with [bpm](https://github.com/bpm-rocks/bpm). Add to your `bpm.ini` file the following dependency.
 
     [dependencies]
     strict=*
 
-Run `bpm install` to add the library. Finally, use it in your scripts.
+Run `bpm install` to add the library. Without a `bpm.ini` file, `bpm install strict` installs it for your user. Finally, use it in your scripts.
 
     #!/usr/bin/env bash
     . bpm
