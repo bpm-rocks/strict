@@ -7,6 +7,7 @@ bpm::include unittest
 unittest::run
 
 unittest::setup() {
+    bpm::include assign || return 1
     # shellcheck source=libstrict
     . ../libstrict
 }
@@ -99,6 +100,7 @@ unittest::case::restores-errexit-in-bash-c() {
     # shellcheck disable=SC2016
     output=$(bash -c '
         . bpm
+        bpm::include assign
         . ../libstrict
         strict::mode
         strict::run result false
@@ -113,6 +115,7 @@ unittest::case::honors-errexit-inside-command-in-bash-c() {
     # shellcheck disable=SC2016
     output=$(bash -c '
         . bpm
+        bpm::include assign
         . ../libstrict
         strict::mode
         failInTheMiddle() {

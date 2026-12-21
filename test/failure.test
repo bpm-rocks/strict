@@ -7,6 +7,7 @@ bpm::include unittest
 unittest::run
 
 unittest::setup() {
+    bpm::include assign || return 1
     # shellcheck source=libstrict
     . ../libstrict
 }
@@ -40,12 +41,12 @@ unittest::case::reports-failed-command() {
     [[ "$output" == *$'\nCommand:  false\n'* ]]
 }
 
-# Bash 3.2 reports the line of the function definition (12) for the
-# innermost frame instead of the line of the failed command (13).
-lineOfFalse=13
+# Bash 3.2 reports the line of the function definition (13) for the
+# innermost frame instead of the line of the failed command (14).
+lineOfFalse=14
 
 if [[ "${BASH_VERSINFO[0]}" -lt 4 ]]; then
-    lineOfFalse=12
+    lineOfFalse=13
 fi
 
 unittest::case::reports-location() {
@@ -61,8 +62,8 @@ unittest::case::shows-stack-trace-with-arguments() {
     runFailureScript function
     [[ "$output" == *$'\nStack Trace:\n'* ]] || return 1
     [[ "$output" == *"[1] two(): ./failure-script, line $lineOfFalse -> two 2 22\\ x Two"* ]] || return 1
-    [[ "$output" == *"[2] one(): ./failure-script, line 17 -> one Three\\ words second"* ]] || return 1
-    [[ "$output" == *"[3] main(): ./failure-script, line 22 -> main"* ]]
+    [[ "$output" == *"[2] one(): ./failure-script, line 18 -> one Three\\ words second"* ]] || return 1
+    [[ "$output" == *"[3] main(): ./failure-script, line 23 -> main"* ]]
 }
 
 unittest::case::reports-pipe-status() {

@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 
-# bpm is found on PATH at runtime, so ShellCheck can not follow it.
-# shellcheck disable=SC1091
-. bpm
-bpm::include assign
+# This library needs "assign" (assign::value), listed in bpm.ini.
+# bpm::include and bpm bundle load it first.
 
 # Check if errors are ignored. Be careful, calling this function inside of
 # a conditional will completely change the answer.

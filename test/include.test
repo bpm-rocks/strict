@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+# Each test gets a new project that installs this working copy as a folder
+# dependency, so the library is loaded the way users load it. Its
+# dependencies are copied from this repository's bpm-modules folder, so
+# nothing is downloaded.
+unittest::setup() {
+    projectDir=$(mktemp -d) || return 1
+    mkdir "$projectDir/home" "$projectDir/strict" || return 1
+    cp ../bpm.ini ../libstrict "$projectDir/strict/" || return 1
+    cp -R ../bpm-modules/is ../bpm-modules/assign "$projectDir/" || return 1
+    printf '[dependencies]\nis=./is\nassign=./assign\nstrict=./strict\n' > "$projectDir/bpm.ini" || return 1
+    # The script's code is written as is, without expanding anything.
+    # shellcheck disable=SC2016
+    printf '%s\n' '#!/usr/bin/env bash' '. bpm' 'bpm::include strict' 'strict::mode' 'strict::run result false' 'echo "status $result"' > "$projectDir/script" || return 1
+    (cd "$projectDir" && HOME="$projectDir/home" bpm install > /dev/null 2>&1)
+}
+
+unittest::teardown() {
+    rm -rf "${projectDir:?}"
+}
+
+unittest::case::bpm-include-loads-the-library-and-assign() {
+    local result
+
+    result=$(cd "$projectDir" && HOME="$projectDir/home" "$BASH" ./script)
+    [[ "$result" == "status 1" ]]
+}
+
+unittest::case::loading-runs-no-commands() {
+    local result
+
+    # Without PATH, any external command would fail and print an error.
+    result=$(PATH="" "$BASH" -c '. ../libstrict' 2>&1) || return 1
+    [[ -z "$result" ]]
+}
+
+unittest::case::loading-does-not-load-bpm() {
+    PATH="" "$BASH" -c '. ../libstrict && declare -F strict::mode > /dev/null && ! declare -F bpm::include > /dev/null'
+}
+
+unittest::case::bpm-bundle-accepts-the-library() {
+    local result
+
+    (cd "$projectDir" && HOME="$projectDir/home" bpm bundle -o bundled script > /dev/null 2>&1) || return 1
+    result=$(PATH="" "$BASH" "$projectDir/bundled") || return 1
+    [[ "$result" == "status 1" ]]
+}

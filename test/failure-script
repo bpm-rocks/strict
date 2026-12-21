@@ -5,6 +5,7 @@
 # bpm is found on PATH at runtime, so ShellCheck can not follow it.
 # shellcheck disable=SC1091
 . bpm
+bpm::include assign
 # shellcheck source=libstrict
 . "${BASH_SOURCE[0]%/*}/../libstrict"
 strict::mode
